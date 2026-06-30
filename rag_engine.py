@@ -2,7 +2,6 @@ import os
 from dotenv import load_dotenv
 from langchain_community.document_loaders import PyPDFDirectoryLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_community.vectorstores import Chroma
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -16,13 +15,49 @@ load_dotenv()
 class EnterpriseRAG:
     def __init__(self):
         self.data_dir = "./docs"
-        self.db_dir = "./chroma_db"
         
-        # This converts text words into math numbers (vectors)
-        self.embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+        # Determine the LLM provider (openai or ollama)
+        self.llm_provider = os.getenv("LLM_PROVIDER", "openai").lower()
         
-        # This is our brain center (the LLM)
-        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+        if self.llm_provider == "ollama":
+            from langchain_ollama import OllamaEmbeddings, ChatOllama
+            
+            ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+            embedding_model = os.getenv("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text")
+            llm_model = os.getenv("OLLAMA_LLM_MODEL", "llama3")
+            
+            # This converts text words into math numbers (vectors)
+            self.embeddings = OllamaEmbeddings(
+                model=embedding_model,
+                base_url=ollama_base_url
+            )
+            
+            # This is our brain center (the LLM)
+            self.llm = ChatOllama(
+                model=llm_model,
+                base_url=ollama_base_url,
+                temperature=0
+            )
+            
+            # Separate DB directories to avoid embedding size mismatches
+            db_suffix = embedding_model.replace(":", "_").replace("/", "_")
+            self.db_dir = f"./chroma_db_ollama_{db_suffix}"
+            
+        else:
+            from langchain_openai import OpenAIEmbeddings, ChatOpenAI
+            
+            openai_embedding_model = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
+            openai_llm_model = os.getenv("OPENAI_LLM_MODEL", "gpt-4o-mini")
+            
+            # This converts text words into math numbers (vectors)
+            self.embeddings = OpenAIEmbeddings(model=openai_embedding_model)
+            
+            # This is our brain center (the LLM)
+            self.llm = ChatOpenAI(model=openai_llm_model, temperature=0)
+            
+            db_suffix = openai_embedding_model.replace(":", "_").replace("/", "_")
+            self.db_dir = f"./chroma_db_openai_{db_suffix}"
+            
         self.vector_store = None
 
     def ingest_documents(self):

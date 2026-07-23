@@ -5,7 +5,7 @@ import os
 import shutil
 from rag_engine import EnterpriseRAG
 
-# 1. Initialize our Web Server and our AI Engine
+# 1. Initialize our Web Server and our AI Engine (Reloaded)
 app = FastAPI(title="Enterprise AI Knowledge API")
 rag = EnterpriseRAG()
 
